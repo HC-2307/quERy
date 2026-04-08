@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Query-Viz — Login</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3350;
+      --accent: #4f8ef7;
+      --accent2: #a78bfa;
+      --success: #34d399;
+      --danger: #f87171;
+      --text: #e8eaf6;
+      --muted: #8892b0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .logo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+    }
+    .logo-text { font-size: 1.5rem; font-weight: 700; }
+    .logo-sub { font-size: 0.85rem; color: var(--muted); }
+
+    .auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    .auth-tabs {
+      display: flex;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .auth-tab {
+      flex: 1;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+    .auth-tab.active {
+      border-bottom-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .auth-alert {
+      margin-bottom: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      display: none;
+    }
+    .auth-alert.success { background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.3); color: #34d399; }
+    .auth-alert.error { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: #f87171; }
+
+    .form-group { margin-bottom: 16px; }
+    label { display: block; margin-bottom: 6px; font-weight: 500; }
+    input {
+      width: 100%;
+      padding: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+
+    .btn-auth {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-auth:hover { background: var(--accent2); }
+    .btn-auth:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .hint { text-align: center; margin-top: 16px; font-size: 0.9rem; color: var(--muted); }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 1s ease-in-out infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+
+<body>
+
+  <div class="logo-wrap">
+    <div class="logo-icon"></div>
+    <div>
+      <div class="logo-text"><span>Query</span>-Viz</div>
+      <div class="logo-sub">SQL → Schema Visualizer</div>
+    </div>
+  </div>
+
+  <div class="auth-card">
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin" onclick="switchMode('login')">Login</button>
+      <button class="auth-tab" id="tabRegister" onclick="switchMode('register')">Register</button>
+    </div>
+
+    <div class="auth-alert" id="authAlert">
+      <span id="authAlertMsg"></span>
+    </div>
+
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="username" placeholder="Enter username" autocomplete="username" />
+    </div>
+
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" />
+    </div>
+
+    <button class="btn-auth" id="submitBtn" onclick="submitForm()">
+      <span id="submitBtnText">Login</span>
+    </button>
+
+    <div class="hint" id="hintText">
+      Don't have an account? <a href="#" onclick="switchMode('register')" style="color:var(--accent);">Register here</a>
+    </div>
+
+  </div>
+
+  <script>
+    var mode = 'login';
+    var API = 'http://localhost:3003/api';
+
+    function switchMode(newMode) {
+      mode = newMode;
+      clearAlert();
+
+      document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
+
+      if (mode === 'login') {
+        document.getElementById('submitBtnText').textContent = 'Login';
+        document.getElementById('hintText').innerHTML =
+          'Don\'t have an account? <a href="#" onclick="switchMode(\'register\')" style="color:var(--accent);">Register here</a>';
+      } else {
+        document.getElementById('submitBtnText').textContent = 'Create Account';
+        document.getElementById('hintText').innerHTML =
+          'Already have an account? <a href="#" onclick="switchMode(\'login\')" style="color:var(--accent);">Login here</a>';
+      }
+    }
+
+    function submitForm() {
+      var username = document.getElementById('username').value.trim();
+      var password = document.getElementById('password').value;
+      clearAlert();
+
+      if (!username || !password) {
+        showAlert('error', 'Please enter both username and password.');
+        return;
+      }
+
+      var btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      document.getElementById('submitBtnText').innerHTML = '<span class="spinner"></span> &nbsp;Please wait...';
+
+      var endpoint = mode === 'login' ? '/login' : '/register';
+
+      fetch(API + endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (data.success) {
+          if (mode === 'login') {
+            localStorage.setItem('qv_user', JSON.stringify(data.user));
+            showAlert('success', 'Login successful! Redirecting...');
+            setTimeout(function() {
+              window.location.href = 'index.html';
+            }, 800);
+          } else {
+            showAlert('success', data.message + ' You can now log in.');
+            setTimeout(function() { switchMode('login'); }, 1500);
+          }
+        } else {
+          showAlert('error', (data.error || 'Something went wrong.'));
+        }
+      })
+      .catch(function() {
+        showAlert('error', 'Cannot reach server. Is the backend running on port 3000?');
+      })
+      .finally(function() {
+        btn.disabled = false;
+        document.getElementById('submitBtnText').textContent =
+          mode === 'login' ? 'Login' : 'Create Account';
+      });
+    }
+
+    function showAlert(type, msg) {
+      var alert = document.getElementById('authAlert');
+      var alertMsg = document.getElementById('authAlertMsg');
+      if (type) {
+        alert.classList.add(type);
+        alert.style.display = 'block';
+      } else {
+        alert.style.display = 'none';
+        alert.className = 'auth-alert';
+      }
+      alertMsg.textContent = msg;
+    }
+
+    function clearAlert() {
+      showAlert('', '');
+    }
+  </script>
+</body>
+</html>
